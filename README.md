@@ -14,6 +14,11 @@ auf dem Feld sowie Bedeutung und Beispielsätze (aus Wiktionary).
 
 Ohne Foto geht es auch: Buchstaben einfach von Hand ins Raster tippen.
 
+**Spielen:** Im Bereich „Spielen“ wird ein Zufallsbrett gewürfelt, die Zeit läuft
+(1–5 Minuten oder ohne Zeit). Wörter eintippen oder Würfel nacheinander antippen.
+Am Ende gibt es die Auswertung mit allen möglichen Wörtern. Unter „Würfel einstellen“
+lassen sich die 16 Würfel des eigenen Spiels eintragen.
+
 ## Regeln
 - Wörter ab 4 Buchstaben, Nachbarn auch diagonal, jeder Würfel höchstens einmal.
 - Alle Beugungsformen zählen (ging, gegangen, Häuser, Hauses …).

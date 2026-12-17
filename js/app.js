@@ -1,7 +1,8 @@
 import { PASSWORD_HASH } from './config.js';
-import { Dictionary, solve, displaySpellings, normalize } from './solver.js';
+import { Dictionary, solve, displaySpellings, normalize, MIN_LEN as MIN_WORD } from './solver.js';
 import { recognizeBoard, getWorker, squareToQuad } from './ocr.js';
 import { lookupWord, externalLinks } from './wiktionary.js';
+import { loadDice, saveDice, resetDice, parseDice, rollBoard } from './dice.js';
 
 const $ = (id) => document.getElementById(id);
 const SIZE = 4;
@@ -77,6 +78,7 @@ function buildBoard() {
       input.classList.remove('unsure');
       saveBoard();
       clearHighlight();
+      if (!$('results-card').hidden) { $('results-card').hidden = true; solutions = []; }
       if (input.value && i < SIZE * SIZE - 1) cells[i + 1].focus();
     });
     input.addEventListener('keydown', (e) => {
@@ -188,10 +190,13 @@ function renderList() {
   const len = +$('len-filter').value;
   const sort = $('sort-select').value;
   const q = normalize($('search').value.trim());
-  let list = solutions.filter((r) => (!len || r.form.length === len) && (!q || r.form.includes(q)));
-  if (sort === 'alpha') list = [...list].sort((a, b) => a.form.localeCompare(b.form));
+  const list = solutions.filter((r) => (!len || r.form.length === len) && (!q || r.form.includes(q)));
+  renderSolutionList($('results'), list, sort, { onClick: (r) => openDetail(r, solverContext()) });
+}
 
-  const container = $('results');
+/** Lösungen als Chips, nach Länge gruppiert oder alphabetisch. */
+function renderSolutionList(container, list, sort, { onClick, found } = {}) {
+  if (sort === 'alpha') list = [...list].sort((a, b) => a.form.localeCompare(b.form));
   container.innerHTML = '';
   if (!list.length) {
     container.innerHTML = '<p class="muted">Keine passenden Wörter.</p>';
@@ -203,16 +208,17 @@ function renderList() {
   for (const [title, items] of groups) {
     if (title) {
       const h = document.createElement('h3');
-      h.textContent = `${title} (${items.length}, je ${items[0].points} ${items[0].points === 1 ? 'Punkt' : 'Punkte'})`;
+      const extra = found ? `, ${items.filter((r) => found.has(r.form)).length} gefunden` : '';
+      h.textContent = `${title} (${items.length}${extra}, je ${items[0].points} ${items[0].points === 1 ? 'Punkt' : 'Punkte'})`;
       container.appendChild(h);
     }
     const chips = document.createElement('div');
     chips.className = 'chips';
     for (const r of items) {
       const b = document.createElement('button');
-      b.className = 'chip' + (selected === r ? ' active' : '');
+      b.className = 'chip' + (selected === r ? ' active' : '') + (found && found.has(r.form) ? ' found' : '');
       b.textContent = displaySpellings(r.spellings).join(' / ');
-      b.addEventListener('click', () => openDetail(r));
+      b.addEventListener('click', () => onClick(r));
       chips.appendChild(b);
     }
     container.appendChild(chips);
@@ -233,17 +239,25 @@ function buildDetailBoard() {
   }
 }
 
-async function openDetail(r) {
+function solverContext() {
+  return { letters: boardLetters(), mainCells: cells, mainSvg: $('board-path'), rerender: renderList };
+}
+
+/**
+ * Details zu einem Wort zeigen.
+ * ctx: { letters, mainCells, mainSvg, rerender } - welches Brett dazugehört.
+ */
+async function openDetail(r, ctx) {
   selected = r;
-  renderList();
+  if (ctx.rerender) ctx.rerender();
   const names = displaySpellings(r.spellings);
   $('detail-title').textContent = names.join(' / ');
   $('detail-sub').textContent = `${r.form.length} Buchstaben · ${r.points} ${r.points === 1 ? 'Punkt' : 'Punkte'} · gespielt als ${r.form}`;
-  boardLetters().forEach((l, i) => { detailCells[i].textContent = l; });
+  ctx.letters.forEach((l, i) => { detailCells[i].textContent = l; });
   $('detail').hidden = false;
   document.body.style.overflow = 'hidden';
   requestAnimationFrame(() => drawPath(detailCells, $('detail-path'), r.path));
-  drawPath(cells, $('board-path'), r.path);
+  if (ctx.mainCells) drawPath(ctx.mainCells, ctx.mainSvg, r.path);
 
   $('detail-links').innerHTML = 'Nachschlagen: ' + externalLinks(names[0])
     .map((l) => `<a href="${l.url}" target="_blank" rel="noopener">${l.label}</a>`).join('');
@@ -287,8 +301,25 @@ let quad = null;        // 4 Ecken in Foto-Koordinaten
 
 const MAX_SIDE = 1600;
 
-async function loadPhoto(file) {
+/** Alles zurücksetzen, was zum vorigen Spielfeld gehört. */
+function resetSolver() {
+  cells.forEach((c) => { c.value = ''; c.classList.remove('unsure'); });
+  saveBoard();
+  clearHighlight();
+  solutions = [];
+  selected = null;
+  $('results').innerHTML = '';
+  $('results-card').hidden = true;
+  $('search').value = '';
+  $('len-filter').value = '0';
+  $('ocr-status').textContent = '';
+  closeDetail();
+}
+
+async function loadPhoto(file, input) {
   if (!file) return;
+  if (input) input.value = ''; // dasselbe Bild später erneut wählbar
+  resetSolver();
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((resolve, reject) => {
@@ -431,6 +462,288 @@ function setMode(mode, focus = false) {
   }
 }
 
+/* ---------------- Spielmodus ---------------- */
+
+const game = {
+  board: null,      // [{letter, rotation}]
+  dieEls: [],
+  words: [],        // eingegebene Spielformen, in Reihenfolge
+  trace: [],        // angetippte Würfel (Indizes)
+  timer: null,
+  endsAt: 0,
+  running: false,
+  solutions: [],
+};
+
+function setView(view) {
+  const isGame = view === 'game';
+  $('view-solve').setAttribute('aria-selected', String(!isGame));
+  $('view-game').setAttribute('aria-selected', String(isGame));
+  $('solver-view').hidden = isGame;
+  $('game-view').hidden = !isGame;
+  localStorage.setItem('wordcube-view', isGame ? 'game' : 'solve');
+}
+
+function buildGameBoard() {
+  const board = $('game-board');
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    const d = document.createElement('button');
+    d.type = 'button';
+    d.className = 'die';
+    d.addEventListener('click', () => tapDie(i));
+    game.dieEls.push(d);
+    board.appendChild(d);
+  }
+}
+
+function renderGameBoard() {
+  const rotate = $('game-rotate').checked;
+  game.board.forEach((cell, i) => {
+    const el = game.dieEls[i];
+    const span = document.createElement('span');
+    span.className = 'rot' + (rotate && 'MWNZ'.includes(cell.letter) ? ' u' : '');
+    span.textContent = cell.letter;
+    if (rotate) span.style.transform = `rotate(${cell.rotation}deg)`;
+    el.replaceChildren(span);
+    el.setAttribute('aria-label', `Würfel ${cell.letter}`);
+  });
+  drawPath(game.dieEls, $('game-path'), null);
+}
+
+function gameLetters() { return game.board ? game.board.map((c) => c.letter) : []; }
+
+/** Prüft, ob ein Wort auf dem Brett gelegt werden kann; liefert den Weg oder null. */
+function findPath(letters, word) {
+  const adj = (a, b) => a !== b && Math.abs((a >> 2) - (b >> 2)) <= 1 && Math.abs((a & 3) - (b & 3)) <= 1;
+  const used = new Array(16).fill(false);
+  const path = [];
+  const dfs = (i, k) => {
+    if (letters[i] !== word[k] || used[i]) return false;
+    used[i] = true; path.push(i);
+    if (k === word.length - 1) return true;
+    for (let j = 0; j < 16; j++) if (adj(i, j) && dfs(j, k + 1)) return true;
+    used[i] = false; path.pop();
+    return false;
+  };
+  for (let i = 0; i < 16; i++) if (dfs(i, 0)) return path;
+  return null;
+}
+
+function formatTime(sec) {
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+async function startGame() {
+  loadDictionary(); // im Hintergrund, für die Auswertung
+  game.board = rollBoard(loadDice());
+  game.words = [];
+  game.trace = [];
+  game.solutions = [];
+  game.running = true;
+  selected = null;
+  renderGameBoard();
+  renderGameWords();
+  $('game-word').value = '';
+  $('game-msg').textContent = '';
+  $('game-setup').hidden = true;
+  $('game-play').hidden = false;
+  $('game-result').hidden = true;
+  $('game-word').disabled = false;
+
+  const seconds = +$('game-time').value;
+  clearInterval(game.timer);
+  const timerEl = $('game-timer');
+  timerEl.classList.remove('low');
+  if (seconds > 0) {
+    game.endsAt = Date.now() + seconds * 1000;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((game.endsAt - Date.now()) / 1000));
+      timerEl.textContent = formatTime(left);
+      timerEl.classList.toggle('low', left <= 15);
+      if (left <= 0) { signalEnd(); endGame(); }
+    };
+    tick();
+    game.timer = setInterval(tick, 250);
+  } else {
+    timerEl.textContent = '∞';
+  }
+  keepAwake(true);
+  $('game-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+    else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch { /* nicht unterstützt */ }
+}
+
+function signalEnd() {
+  try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch { /* egal */ }
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.35].forEach((t) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.25, ctx.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.3);
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.3);
+    });
+  } catch { /* egal */ }
+}
+
+function tapDie(i) {
+  if (!game.running) return;
+  const t = game.trace;
+  const last = t[t.length - 1];
+  if (last === i) { t.pop(); }                         // letzten Würfel nochmal antippen = zurück
+  else if (t.includes(i)) { return; }                  // schon benutzt
+  else if (t.length && !(Math.abs((last >> 2) - (i >> 2)) <= 1 && Math.abs((last & 3) - (i & 3)) <= 1)) {
+    $('game-msg').textContent = 'Dieser Würfel liegt nicht neben dem letzten.';
+    return;
+  } else { t.push(i); }
+  $('game-msg').textContent = '';
+  $('game-word').value = t.map((k) => game.board[k].letter).join('');
+  drawPath(game.dieEls, $('game-path'), t);
+}
+
+function clearTrace() {
+  game.trace = [];
+  $('game-word').value = '';
+  drawPath(game.dieEls, $('game-path'), null);
+}
+
+function addGameWord() {
+  if (!game.running) return;
+  const raw = $('game-word').value;
+  const word = normalize(raw).replace(/[^A-Z]/g, '');
+  const msg = $('game-msg');
+  if (!word) return;
+  if (word.length < MIN_WORD) msg.textContent = `„${word}“ ist zu kurz (mindestens ${MIN_WORD} Buchstaben).`;
+  else if (game.words.includes(word)) msg.textContent = `„${word}“ hast du schon.`;
+  else if (!findPath(gameLetters(), word)) msg.textContent = `„${word}“ lässt sich auf dem Brett nicht legen.`;
+  else {
+    game.words.push(word);
+    msg.textContent = `„${word}“ notiert (${game.words.length} Wörter).`;
+    renderGameWords();
+  }
+  clearTrace();
+  if (document.activeElement !== $('game-word') && !('ontouchstart' in window)) $('game-word').focus();
+}
+
+function renderGameWords() {
+  const box = $('game-words');
+  box.innerHTML = '';
+  [...game.words].reverse().forEach((w) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.innerHTML = `${w}<span class="x" aria-hidden="true">✕</span>`;
+    b.title = 'Antippen zum Entfernen';
+    b.addEventListener('click', () => {
+      if (!game.running) return;
+      game.words = game.words.filter((x) => x !== w);
+      renderGameWords();
+    });
+    box.appendChild(b);
+  });
+}
+
+async function endGame() {
+  if (!game.running) return;
+  game.running = false;
+  clearInterval(game.timer);
+  keepAwake(false);
+  clearTrace();
+  $('game-word').disabled = true;
+  $('game-timer').textContent = 'Zeit!';
+  const d = await loadDictionary();
+  game.solutions = solve(gameLetters(), d);
+  const byForm = new Map(game.solutions.map((r) => [r.form, r]));
+  const valid = game.words.filter((w) => byForm.has(w));
+  const points = valid.reduce((s, w) => s + byForm.get(w).points, 0);
+  const total = game.solutions.reduce((s, r) => s + r.points, 0);
+  const pct = game.solutions.length ? Math.round((valid.length / game.solutions.length) * 100) : 0;
+  $('game-summary').innerHTML =
+    `Du hast <strong>${valid.length}</strong> gültige Wörter gefunden und <strong>${points}</strong> Punkte erreicht. ` +
+    `Möglich waren ${game.solutions.length} Wörter mit ${total} Punkten (${pct} % gefunden).` +
+    (game.words.length > valid.length ? (game.words.length - valid.length === 1 ? ' 1 Wort steht nicht im Wörterbuch.' : ` ${game.words.length - valid.length} Wörter stehen nicht im Wörterbuch.`) : '');
+
+  const mine = $('game-mine');
+  mine.innerHTML = '';
+  if (!game.words.length) mine.innerHTML = '<p class="muted">Keine Wörter eingegeben.</p>';
+  for (const w of game.words) {
+    const r = byForm.get(w);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip ' + (r ? 'ok' : 'bad');
+    b.innerHTML = r ? `${displaySpellings(r.spellings)[0]}<small>+${r.points}</small>` : `${w}<small>nicht im Wörterbuch</small>`;
+    if (r) b.addEventListener('click', () => openDetail(r, gameContext()));
+    mine.appendChild(b);
+  }
+  renderGameAll();
+  $('game-play').hidden = false;
+  $('game-setup').hidden = false;
+  $('game-result').hidden = false;
+  $('game-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderGameAll() {
+  renderSolutionList($('game-all'), game.solutions, 'len', {
+    found: new Set(game.words),
+    onClick: (r) => openDetail(r, gameContext()),
+  });
+}
+
+function gameContext() {
+  return { letters: gameLetters(), mainCells: game.dieEls, mainSvg: $('game-path'), rerender: renderGameAll };
+}
+
+function setupDiceEditor() {
+  const show = (dice) => { $('dice-text').value = dice.join('\n'); };
+  show(loadDice());
+  $('dice-save').addEventListener('click', () => {
+    const r = parseDice($('dice-text').value);
+    const msg = $('dice-msg');
+    if (!r.ok) { msg.textContent = r.error; msg.className = 'error-text'; return; }
+    saveDice(r.dice); show(r.dice);
+    msg.textContent = 'Gespeichert. Gilt ab dem nächsten Spiel.'; msg.className = 'muted';
+  });
+  $('dice-reset').addEventListener('click', () => {
+    show(resetDice());
+    $('dice-msg').textContent = 'Vorgabe wiederhergestellt.'; $('dice-msg').className = 'muted';
+  });
+}
+
+function setupGame() {
+  buildGameBoard();
+  setupDiceEditor();
+  $('view-solve').addEventListener('click', () => setView('solve'));
+  $('view-game').addEventListener('click', () => setView('game'));
+  setView(localStorage.getItem('wordcube-view') || 'solve');
+  $('game-start').addEventListener('click', startGame);
+  $('game-again').addEventListener('click', startGame);
+  $('game-stop').addEventListener('click', () => {
+    if (game.running && confirm('Spiel jetzt beenden und auswerten?')) endGame();
+  });
+  $('game-form').addEventListener('submit', (e) => { e.preventDefault(); addGameWord(); });
+  $('game-clear-word').addEventListener('click', clearTrace);
+  $('game-word').addEventListener('input', () => {
+    if (game.trace.length) { game.trace = []; drawPath(game.dieEls, $('game-path'), null); }
+  });
+  $('game-rotate').addEventListener('change', () => { if (game.board) renderGameBoard(); });
+  $('game-to-solver').addEventListener('click', () => {
+    resetSolver();
+    gameLetters().forEach((l, i) => { cells[i].value = l; });
+    saveBoard();
+    setView('solve');
+    setMode('manual');
+    runSolve();
+  });
+}
+
 /* ---------------- Start ---------------- */
 
 function startApp() {
@@ -438,22 +751,18 @@ function startApp() {
   buildBoard();
   buildDetailBoard();
   setupAlignDrag();
+  setupGame();
   loadDictionary();
 
   $('mode-photo').addEventListener('click', () => setMode('photo'));
   $('mode-manual').addEventListener('click', () => setMode('manual', true));
   setMode(localStorage.getItem(MODE_KEY) || 'photo');
-  $('camera-input').addEventListener('change', (e) => loadPhoto(e.target.files[0]));
-  $('file-input').addEventListener('change', (e) => loadPhoto(e.target.files[0]));
+  $('camera-input').addEventListener('change', (e) => loadPhoto(e.target.files[0], e.target));
+  $('file-input').addEventListener('change', (e) => loadPhoto(e.target.files[0], e.target));
   $('reset-quad-btn').addEventListener('click', () => { resetQuad(); drawAlign(); });
   $('recognize-btn').addEventListener('click', runRecognition);
   $('solve-btn').addEventListener('click', runSolve);
-  $('clear-btn').addEventListener('click', () => {
-    cells.forEach((c) => { c.value = ''; c.classList.remove('unsure'); });
-    saveBoard(); clearHighlight();
-    $('results-card').hidden = true;
-    cells[0].focus();
-  });
+  $('clear-btn').addEventListener('click', () => { resetSolver(); cells[0].focus(); });
   $('len-filter').addEventListener('change', renderList);
   $('sort-select').addEventListener('change', renderList);
   $('search').addEventListener('input', renderList);

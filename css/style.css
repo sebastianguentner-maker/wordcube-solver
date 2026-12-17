@@ -124,3 +124,26 @@ input.die:focus { outline: 3px solid var(--accent); outline-offset: 1px; }
 .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--bg); border-radius: 12px; margin-bottom: 6px; }
 .segmented button { border: none; background: transparent; justify-content: center; }
 .segmented button[aria-selected="true"] { background: var(--primary); color: var(--primary-text); }
+
+/* Hauptbereiche */
+.main-nav { margin: 6px 0 0; }
+
+/* Spielmodus */
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: .95rem; }
+.check input { min-height: 0; width: 20px; height: 20px; }
+.game-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.timer { font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.timer.low { color: #c0392b; }
+#game-board .die { cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.die span.rot { display: inline-block; }
+.die span.u { text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .08em; }
+.word-entry input { flex: 1; min-width: 120px; text-transform: uppercase; font-weight: 700; letter-spacing: .05em; }
+.chip.ok { background: #2e8b57; color: #fff; border-color: #2e8b57; }
+.chip.ok small { color: #e6ffe9; }
+.chip.bad { text-decoration: line-through; color: var(--muted); }
+.chip.found { background: #2e8b57; color: #fff; border-color: #2e8b57; }
+.chip .x { margin-left: 6px; opacity: .6; }
+h3.sub { font-size: 1rem; margin: 16px 0 6px; }
+#dice-card summary { cursor: pointer; min-height: 32px; }
+#dice-text { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1rem; letter-spacing: .15em; text-transform: uppercase; }
+.error-text { color: #c0392b; }

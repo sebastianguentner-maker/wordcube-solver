@@ -27,6 +27,12 @@
       <h1>WordCube Solver</h1>
       <span id="dict-status" class="muted">Wörterbuch wird geladen …</span>
     </header>
+    <nav class="segmented main-nav" role="tablist" aria-label="Bereich">
+      <button type="button" id="view-solve" role="tab" aria-selected="true">🔍 Lösen</button>
+      <button type="button" id="view-game" role="tab" aria-selected="false">🎲 Spielen</button>
+    </nav>
+
+    <div id="solver-view">
 
     <!-- 1. Foto -->
     <section class="card" id="photo-card">
@@ -94,6 +100,73 @@
       </div>
       <div id="results" class="results"></div>
     </section>
+    </div>
+
+    <!-- Spielmodus -->
+    <div id="game-view" hidden>
+      <section class="card" id="game-card">
+        <h2><span class="step">🎲</span> Spiel</h2>
+        <div id="game-setup" class="row">
+          <label>Zeit
+            <select id="game-time">
+              <option value="60">1 Minute</option>
+              <option value="120">2 Minuten</option>
+              <option value="180" selected>3 Minuten</option>
+              <option value="240">4 Minuten</option>
+              <option value="300">5 Minuten</option>
+              <option value="0">ohne Zeit</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" id="game-rotate"> Buchstaben drehen</label>
+          <button id="game-start" class="primary">🎲 Würfeln &amp; los</button>
+        </div>
+
+        <div id="game-play" hidden>
+          <div class="game-head">
+            <div id="game-timer" class="timer">3:00</div>
+            <button id="game-stop">Fertig</button>
+          </div>
+          <div class="board-wrap">
+            <div id="game-board" class="board"></div>
+            <svg id="game-path" class="path-overlay" viewBox="0 0 400 400" aria-hidden="true"></svg>
+          </div>
+          <p class="hint">Wort eintippen oder auf dem Brett Würfel nacheinander antippen.</p>
+          <form id="game-form" class="row word-entry">
+            <input id="game-word" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Wort …">
+            <button type="submit" class="primary">＋</button>
+            <button type="button" id="game-clear-word">✕</button>
+          </form>
+          <p id="game-msg" class="muted"></p>
+          <div id="game-words" class="chips"></div>
+        </div>
+      </section>
+
+      <section class="card" id="game-result" hidden>
+        <h2><span class="step">🏆</span> Auswertung</h2>
+        <p id="game-summary"></p>
+        <h3 class="sub">Deine Wörter</h3>
+        <div id="game-mine" class="chips"></div>
+        <h3 class="sub">Alle möglichen Wörter</h3>
+        <p class="hint">Grün = von dir gefunden. Wort antippen für Weg und Bedeutung.</p>
+        <div id="game-all" class="results"></div>
+        <div class="row">
+          <button id="game-again" class="primary">🎲 Neues Spiel</button>
+          <button id="game-to-solver">Brett im Lösen-Bereich öffnen</button>
+        </div>
+      </section>
+
+      <details class="card" id="dice-card">
+        <summary><strong>Würfel einstellen</strong> <span class="muted">(16 Würfel × 6 Buchstaben)</span></summary>
+        <p class="hint">Eine Zeile pro Würfel, je 6 Buchstaben. Die Vorgabe ist nach deutscher Buchstabenhäufigkeit
+          zusammengestellt. Trag hier gern die Würfel deines eigenen Spiels ein.</p>
+        <textarea id="dice-text" rows="16" spellcheck="false"></textarea>
+        <div class="row">
+          <button id="dice-save" class="primary">Speichern</button>
+          <button id="dice-reset">Vorgabe wiederherstellen</button>
+        </div>
+        <p id="dice-msg" class="muted"></p>
+      </details>
+    </div>
   </main>
 
   <!-- Wort-Details -->

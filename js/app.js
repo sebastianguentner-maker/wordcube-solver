@@ -410,6 +410,27 @@ async function runRecognition() {
   }
 }
 
+/* ---------------- Eingabeart ---------------- */
+
+const MODE_KEY = 'wordcube-mode';
+
+function setMode(mode, focus = false) {
+  const photoMode = mode !== 'manual';
+  $('mode-photo').setAttribute('aria-selected', String(photoMode));
+  $('mode-manual').setAttribute('aria-selected', String(!photoMode));
+  $('photo-panel').hidden = !photoMode;
+  $('manual-hint').hidden = photoMode;
+  $('board-title').textContent = photoMode ? 'Buchstaben prüfen' : 'Buchstaben eingeben';
+  $('board-hint').textContent = photoMode
+    ? 'Falsch erkannt? Feld antippen und richtigen Buchstaben eingeben. Gelb markierte Felder sind unsicher.'
+    : 'Ein Buchstabe pro Feld. Mit den Pfeiltasten oder durch Antippen kannst du einzelne Felder ändern.';
+  localStorage.setItem(MODE_KEY, photoMode ? 'photo' : 'manual');
+  if (focus && !photoMode) {
+    const firstEmpty = cells.find((c) => !c.value) || cells[0];
+    firstEmpty.focus();
+  }
+}
+
 /* ---------------- Start ---------------- */
 
 function startApp() {
@@ -419,6 +440,9 @@ function startApp() {
   setupAlignDrag();
   loadDictionary();
 
+  $('mode-photo').addEventListener('click', () => setMode('photo'));
+  $('mode-manual').addEventListener('click', () => setMode('manual', true));
+  setMode(localStorage.getItem(MODE_KEY) || 'photo');
   $('camera-input').addEventListener('change', (e) => loadPhoto(e.target.files[0]));
   $('file-input').addEventListener('change', (e) => loadPhoto(e.target.files[0]));
   $('reset-quad-btn').addEventListener('click', () => { resetQuad(); drawAlign(); });

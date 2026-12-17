@@ -30,7 +30,13 @@
 
     <!-- 1. Foto -->
     <section class="card" id="photo-card">
-      <h2><span class="step">1</span> Foto vom Spielfeld</h2>
+      <h2><span class="step">1</span> Spielfeld eingeben</h2>
+      <div class="segmented" role="tablist" aria-label="Eingabeart">
+        <button type="button" id="mode-photo" role="tab" aria-selected="true">📷 Per Foto</button>
+        <button type="button" id="mode-manual" role="tab" aria-selected="false">⌨️ Von Hand</button>
+      </div>
+      <p id="manual-hint" class="hint" hidden>Tippe die 16 Buchstaben unten ins Raster, Zeile für Zeile von links nach rechts. Der Cursor springt automatisch weiter.</p>
+      <div id="photo-panel">
       <div class="row">
         <label class="button primary">
           📷 Foto aufnehmen
@@ -53,12 +59,13 @@
         <div id="ocr-progress" class="progress" hidden><div></div></div>
         <p id="ocr-status" class="muted"></p>
       </div>
+      </div>
     </section>
 
     <!-- 2. Raster -->
     <section class="card" id="board-card">
-      <h2><span class="step">2</span> Buchstaben prüfen</h2>
-      <p class="hint">Falsch erkannt? Feld antippen und richtigen Buchstaben eingeben. Gelb markierte Felder sind unsicher. Du kannst auch alles von Hand eintippen.</p>
+      <h2><span class="step">2</span> <span id="board-title">Buchstaben prüfen</span></h2>
+      <p id="board-hint" class="hint">Falsch erkannt? Feld antippen und richtigen Buchstaben eingeben. Gelb markierte Felder sind unsicher.</p>
       <div class="board-wrap">
         <div id="board" class="board"></div>
         <svg id="board-path" class="path-overlay" viewBox="0 0 400 400" aria-hidden="true"></svg>

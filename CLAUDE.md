@@ -19,6 +19,8 @@ Nutzer spricht Deutsch; UI-Texte und Kommentare auf Deutsch.
 - Würfel ohne Umlaute, Q und U einzeln; Umlaute → AE/OE/UE, ß → SS
 - Mindestlänge 4, alle Beugungsformen erlaubt, Eigennamen/Abkürzungen raus
 - Einfaches Passwort im Browser reicht dem Nutzer
+- Eingabe wahlweise per Foto oder von Hand (Umschalter in Schritt 1, Wahl wird gemerkt)
+- Keine geschützten Spielenamen verwenden (weder in Code, Texten noch Commits)
 
 ## Tests
 - `npm test` (Löser + Wiktionary-Parser, Node)

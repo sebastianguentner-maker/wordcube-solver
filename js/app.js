@@ -534,9 +534,35 @@ function formatTime(sec) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
+/**
+ * Zufallsbrett würfeln, das mindestens minWords Wörter hat. Bei den Vorgabe-
+ * würfeln haben etwa 58 % aller Bretter 50+ Wörter; Neu-Würfeln dauert < 1 ms.
+ */
+function rollGoodBoard(dict, minWords) {
+  const dice = loadDice();
+  let best = null, bestCount = -1;
+  for (let i = 0; i < 400; i++) {
+    const board = rollBoard(dice);
+    const n = solve(board.map((c) => c.letter), dict).length;
+    if (n >= minWords) return board;
+    if (n > bestCount) { best = board; bestCount = n; }
+  }
+  return best; // mit sehr ungewöhnlichen eigenen Würfeln: das beste gefundene
+}
+
 async function startGame() {
-  loadDictionary(); // im Hintergrund, für die Auswertung
-  game.board = rollBoard(loadDice());
+  const btns = [$('game-start'), $('game-again')];
+  btns.forEach((b) => { b.disabled = true; });
+  let dict;
+  try {
+    dict = await loadDictionary();
+  } catch (err) {
+    alert('Wörterbuch konnte nicht geladen werden: ' + err.message);
+    return;
+  } finally {
+    btns.forEach((b) => { b.disabled = false; });
+  }
+  game.board = rollGoodBoard(dict, +$('game-min').value);
   game.words = [];
   game.trace = [];
   game.solutions = [];

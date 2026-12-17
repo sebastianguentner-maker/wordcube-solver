@@ -22,6 +22,7 @@ Nutzer spricht Deutsch; UI-Texte und Kommentare auf Deutsch.
 - Einfaches Passwort im Browser reicht dem Nutzer
 - Eingabe wahlweise per Foto oder von Hand (Umschalter in Schritt 1, Wahl wird gemerkt)
 - Zwei Bereiche: Lösen (Foto/Hand) und Spielen (Zufallsbrett, Timer, Wörter tippen oder Würfel antippen, Auswertung)
+- Zufallsbrett wird neu gewürfelt, bis es mindestens N Wörter hat (Vorgabe 50; Median bei Vorgabewürfeln ~57)
 - Neues Foto setzt Raster, Ergebnisse und Detailansicht zurück
 - Offizielle deutsche Würfelbelegung ist öffentlich nicht auffindbar; Nutzer kann echte Würfel eintragen
 - Keine geschützten Spielenamen verwenden (weder in Code, Texten noch Commits)

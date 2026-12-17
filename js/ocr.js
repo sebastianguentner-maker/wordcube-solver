@@ -23,14 +23,20 @@ export function squareToQuad(q) {
   };
 }
 
-/** Bildausschnitt innerhalb des Vierecks gerade ziehen (Graustufen). */
-export function warpGray(imageData, quad, size = WARP) {
+/**
+ * Bildausschnitt innerhalb des Vierecks gerade ziehen (Graustufen).
+ * Es wird ringsum ein Rand (pad, Anteil der Feldgröße) mitgenommen, damit
+ * Buchstaben auch dann vollständig sind, wenn die Ecken nicht genau sitzen.
+ */
+export function warpGray(imageData, quad, boardSize = WARP, pad = 0.15) {
   const map = squareToQuad(quad);
   const { width: W, height: H, data } = imageData;
+  const offset = Math.round(boardSize * pad);
+  const size = boardSize + 2 * offset;
   const out = new Float32Array(size * size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const p = map((x + 0.5) / size, (y + 0.5) / size);
+      const p = map((x - offset + 0.5) / boardSize, (y - offset + 0.5) / boardSize);
       const sx = Math.min(W - 2, Math.max(0, p.x - 0.5));
       const sy = Math.min(H - 2, Math.max(0, p.y - 0.5));
       const x0 = sx | 0, y0 = sy | 0, fx = sx - x0, fy = sy - y0;
@@ -43,7 +49,7 @@ export function warpGray(imageData, quad, size = WARP) {
         g(x0, y0 + 1) * (1 - fx) * fy + g(x0 + 1, y0 + 1) * fx * fy;
     }
   }
-  return { gray: out, size };
+  return { gray: out, size, offset, boardSize };
 }
 
 function otsu(values) {
@@ -72,11 +78,13 @@ function otsu(values) {
  * Gibt null zurück, wenn nichts Brauchbares gefunden wurde.
  */
 export function extractLetter(warped, row, col, grid = 4) {
-  const { gray, size } = warped;
-  const cell = size / grid;
-  const margin = cell * 0.1;
-  const x0 = Math.round(col * cell + margin), y0 = Math.round(row * cell + margin);
-  const n = Math.round(cell - 2 * margin);
+  const { gray, size, offset, boardSize } = warped;
+  const cell = boardSize / grid;
+  // Fenster etwas größer als das Feld, damit nichts abgeschnitten wird
+  const half = cell * 0.62;
+  const cxCell = offset + (col + 0.5) * cell, cyCell = offset + (row + 0.5) * cell;
+  const x0 = Math.max(0, Math.round(cxCell - half)), y0 = Math.max(0, Math.round(cyCell - half));
+  const n = Math.min(Math.round(2 * half), size - x0, size - y0);
   const vals = new Float32Array(n * n);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) vals[y * n + x] = gray[(y0 + y) * size + x0 + x];
 
@@ -91,9 +99,13 @@ export function extractLetter(warped, row, col, grid = 4) {
 
   // Polarität: Die Würfelfläche ist der größte Teil des Feldes, der Buchstabe
   // die kleinere Fläche. Ist "dunkel" in der Mehrheit, ist der Würfel dunkel.
-  let dark = 0;
-  for (let i = 0; i < ink.length; i++) dark += ink[i];
-  const inverted = dark / ink.length > 0.5;
+  // Gezählt wird nur im Bereich der Würfelfläche (80 % des Feldes um die Mitte).
+  let dark = 0, total = 0;
+  const r = cell * 0.4;
+  const ax = Math.max(0, Math.round(cxCell - x0 - r)), bx = Math.min(n, Math.round(cxCell - x0 + r));
+  const ay = Math.max(0, Math.round(cyCell - y0 - r)), by = Math.min(n, Math.round(cyCell - y0 + r));
+  for (let y = ay; y < by; y++) for (let x = ax; x < bx; x++) { dark += ink[y * n + x]; total++; }
+  const inverted = dark / total > 0.5;
   if (inverted) for (let i = 0; i < ink.length; i++) ink[i] ^= 1;
 
   // Zusammenhängende Flächen; die nicht den Rand berühren und nahe der Mitte liegen
@@ -118,13 +130,14 @@ export function extractLetter(warped, row, col, grid = 4) {
     }
     comps.push(c);
   }
-  const centre = n / 2;
+  const centreX = cxCell - x0, centreY = cyCell - y0;
   const candidates = comps.filter((c) => {
-    if (c.area < n * n * 0.01) return false;
+    if (c.area < cell * cell * 0.01) return false;
     const cx = c.sx / c.area, cy = c.sy / c.area;
-    const nearCentre = Math.abs(cx - centre) < n * 0.3 && Math.abs(cy - centre) < n * 0.3;
+    const nearCentre = Math.abs(cx - centreX) < cell * 0.3 && Math.abs(cy - centreY) < cell * 0.3;
     const h = c.maxY - c.minY + 1, w = c.maxX - c.minX + 1;
-    return nearCentre && !(c.border && (h > n * 0.9 || w > n * 0.9));
+    // Große Flächen (Zwischenräume, Würfelkanten) ausschließen
+    return nearCentre && h < cell * 0.9 && w < cell * 0.9 && !(c.border && (h > cell * 0.6 || w > cell * 0.6));
   });
   if (!candidates.length) return null;
   candidates.sort((p, q) => q.area - p.area);
@@ -135,7 +148,7 @@ export function extractLetter(warped, row, col, grid = 4) {
   let downTurns = null;
   const mw = main.maxX - main.minX + 1, mh = main.maxY - main.minY + 1;
   for (const c of comps) {
-    if (c === main || c.border || c.area < main.area * 0.03) continue;
+    if (c === main || c.border || c.area < main.area * 0.03 || c.area > main.area * 0.6) continue;
     const w = c.maxX - c.minX + 1, h = c.maxY - c.minY + 1;
     const cx = c.sx / c.area, cy = c.sy / c.area;
     const horizontal = w >= mw * 0.4 && h <= w * 0.35;
@@ -322,7 +335,27 @@ function features(srcCanvas, angleRad = 0) {
   let norm = 0; for (let i = 0; i < out.length; i++) { out[i] -= mean; norm += out[i] * out[i]; }
   norm = Math.sqrt(norm) || 1;
   for (let i = 0; i < out.length; i++) out[i] /= norm;
-  return { vec: out, aspect: w / h };
+  // Gerade Kanten: Wie viel jeder Seite des Rahmens ist mit Tinte belegt?
+  // (D hat links eine durchgehende Kante, O nirgends - hilft bei D/O, B/8-ähnlichen Fällen)
+  const band = (len) => Math.max(1, Math.round(len * 0.1));
+  const ink = (x, y) => d[(y * S + x) * 4] < 128;
+  const cover = (fixedFrom, fixedTo, along0, along1, vertical) => {
+    let hit = 0;
+    for (let a = along0; a <= along1; a++) {
+      let any = false;
+      for (let f = fixedFrom; f <= fixedTo && !any; f++) any = vertical ? ink(f, a) : ink(a, f);
+      if (any) hit++;
+    }
+    return hit / (along1 - along0 + 1);
+  };
+  const bx = band(w), by = band(h);
+  const sides = [
+    cover(minY, minY + by - 1, minX, maxX, false), // oben
+    cover(maxX - bx + 1, maxX, minY, maxY, true),  // rechts
+    cover(maxY - by + 1, maxY, minX, maxX, false), // unten
+    cover(minX, minX + bx - 1, minY, maxY, true),  // links
+  ];
+  return { vec: out, aspect: w / h, sides };
 }
 
 let templates = null;
@@ -349,6 +382,16 @@ function getTemplates() {
         if (seen.has(key)) continue;
         seen.add(key);
         templates.push({ letter: L, ...f });
+        // M, W, N, Z tragen oft einen Unterstrich. Auf unscharfen Fotos
+        // verschmilzt er mit dem Buchstaben - dafür eigene Muster.
+        if ('MWNZ'.includes(L)) {
+          const m = ctx.measureText(L);
+          const left = S / 2 - m.actualBoundingBoxLeft, right = S / 2 + m.actualBoundingBoxRight;
+          const bottom = S / 2 + m.actualBoundingBoxDescent;
+          ctx.fillRect(left, bottom, right - left, 7);
+          const fu = features(c);
+          if (fu) templates.push({ letter: L, ...fu });
+        }
       }
     }
   }
@@ -371,7 +414,9 @@ export function matchLetter(letterCanvas) {
         let dot = 0;
         for (let i = 0; i < f.vec.length; i++) dot += f.vec[i] * T.vec[i];
         const aspectPenalty = Math.abs(Math.log(f.aspect / T.aspect)) * 0.25;
-        const score = dot - aspectPenalty;
+        let sidePenalty = 0;
+        for (let k = 0; k < 4; k++) sidePenalty += Math.abs(f.sides[k] - T.sides[k]);
+        const score = dot - aspectPenalty - sidePenalty * 0.08;
         if (!best.has(T.letter) || best.get(T.letter).score < score) best.set(T.letter, { letter: T.letter, score, turn: t });
       }
     }

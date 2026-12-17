@@ -110,8 +110,9 @@
           <label>Zeit
             <select id="game-time">
               <option value="60">1 Minute</option>
+              <option value="90" selected>1,5 Minuten</option>
               <option value="120">2 Minuten</option>
-              <option value="180" selected>3 Minuten</option>
+              <option value="180">3 Minuten</option>
               <option value="240">4 Minuten</option>
               <option value="300">5 Minuten</option>
               <option value="0">ohne Zeit</option>
@@ -124,6 +125,15 @@
               <option value="50" selected>50 Wörter</option>
               <option value="80">80 Wörter</option>
               <option value="120">120 Wörter</option>
+            </select>
+          </label>
+          <label>Langes Wort
+            <select id="game-long">
+              <option value="0">egal</option>
+              <option value="7">mind. 7 Buchstaben</option>
+              <option value="8">mind. 8 Buchstaben</option>
+              <option value="9" selected>mind. 9 Buchstaben</option>
+              <option value="10">mind. 10 Buchstaben</option>
             </select>
           </label>
           <label class="check"><input type="checkbox" id="game-rotate"> Buchstaben drehen</label>

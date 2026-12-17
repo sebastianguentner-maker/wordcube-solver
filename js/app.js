@@ -490,7 +490,11 @@ function buildGameBoard() {
     const d = document.createElement('button');
     d.type = 'button';
     d.className = 'die';
-    d.addEventListener('click', () => tapDie(i));
+    d.tabIndex = -1;
+    // pointerdown statt click: reagiert sofort, und der Knopf bekommt keinen
+    // Fokus (Fokus kann auf Handys ein kurzes Scrollen/Wackeln auslösen)
+    d.addEventListener('pointerdown', (e) => { e.preventDefault(); tapDie(i); });
+    d.addEventListener('click', (e) => { if (e.detail === 0) tapDie(i); }); // Tastatur
     game.dieEls.push(d);
     board.appendChild(d);
   }
@@ -535,17 +539,20 @@ function formatTime(sec) {
 }
 
 /**
- * Zufallsbrett würfeln, das mindestens minWords Wörter hat. Bei den Vorgabe-
- * würfeln haben etwa 58 % aller Bretter 50+ Wörter; Neu-Würfeln dauert < 1 ms.
+ * Zufallsbrett würfeln mit mindestens minWords Wörtern und mindestens einem
+ * Wort der Länge minLong. Bei den Vorgabewürfeln erfüllen ~14 % aller Bretter
+ * "50 Wörter + ein 9er-Wort"; Neu-Würfeln dauert < 1 ms pro Brett.
  */
-function rollGoodBoard(dict, minWords) {
+function rollGoodBoard(dict, minWords, minLong) {
   const dice = loadDice();
-  let best = null, bestCount = -1;
-  for (let i = 0; i < 400; i++) {
+  let best = null, bestScore = -1;
+  for (let i = 0; i < 3000; i++) {
     const board = rollBoard(dice);
-    const n = solve(board.map((c) => c.letter), dict).length;
-    if (n >= minWords) return board;
-    if (n > bestCount) { best = board; bestCount = n; }
+    const sol = solve(board.map((c) => c.letter), dict);
+    const longest = sol.length ? sol[0].form.length : 0; // sortiert: längste zuerst
+    if (sol.length >= minWords && longest >= minLong) return { board, solutions: sol };
+    const score = Math.min(1, sol.length / Math.max(1, minWords)) + Math.min(1, longest / Math.max(1, minLong));
+    if (score > bestScore) { best = { board, solutions: sol }; bestScore = score; }
   }
   return best; // mit sehr ungewöhnlichen eigenen Würfeln: das beste gefundene
 }
@@ -562,10 +569,12 @@ async function startGame() {
   } finally {
     btns.forEach((b) => { b.disabled = false; });
   }
-  game.board = rollGoodBoard(dict, +$('game-min').value);
+  const rolled = rollGoodBoard(dict, +$('game-min').value, +$('game-long').value);
+  game.board = rolled.board;
   game.words = [];
   game.trace = [];
-  game.solutions = [];
+  game.solutions = rolled.solutions;
+  game.byForm = new Map(rolled.solutions.map((r) => [r.form, r]));
   game.running = true;
   selected = null;
   renderGameBoard();
@@ -641,22 +650,33 @@ function clearTrace() {
   drawPath(game.dieEls, $('game-path'), null);
 }
 
+/** Würfel (und Eingabefeld) kurz rot aufleuchten lassen. */
+function flashBad(path) {
+  const els = (path || []).map((i) => game.dieEls[i]);
+  els.forEach((el) => { el.classList.remove('bad'); void el.offsetWidth; el.classList.add('bad'); });
+  const input = $('game-word');
+  input.classList.remove('bad'); void input.offsetWidth; input.classList.add('bad');
+  setTimeout(() => { els.forEach((el) => el.classList.remove('bad')); input.classList.remove('bad'); }, 700);
+}
+
 function addGameWord() {
   if (!game.running) return;
-  const raw = $('game-word').value;
-  const word = normalize(raw).replace(/[^A-Z]/g, '');
+  const word = normalize($('game-word').value).replace(/[^A-Z]/g, '');
   const msg = $('game-msg');
   if (!word) return;
-  if (word.length < MIN_WORD) msg.textContent = `„${word}“ ist zu kurz (mindestens ${MIN_WORD} Buchstaben).`;
-  else if (game.words.includes(word)) msg.textContent = `„${word}“ hast du schon.`;
-  else if (!findPath(gameLetters(), word)) msg.textContent = `„${word}“ lässt sich auf dem Brett nicht legen.`;
+  const path = game.trace.length && game.trace.map((k) => game.board[k].letter).join('') === word
+    ? game.trace.slice() : findPath(gameLetters(), word);
+  if (word.length < MIN_WORD) { msg.textContent = `„${word}“ ist zu kurz (mindestens ${MIN_WORD} Buchstaben).`; flashBad(path); }
+  else if (!path) { msg.textContent = `„${word}“ lässt sich auf dem Brett nicht legen.`; flashBad(null); }
+  else if (game.words.includes(word)) { msg.textContent = `„${word}“ hast du schon.`; flashBad(path); }
+  else if (!game.byForm.has(word)) { msg.textContent = `„${word}“ steht nicht im Wörterbuch.`; flashBad(path); }
   else {
     game.words.push(word);
-    msg.textContent = `„${word}“ notiert (${game.words.length} Wörter).`;
+    const r = game.byForm.get(word);
+    msg.textContent = `„${displaySpellings(r.spellings)[0]}“ +${r.points} (${game.words.length} ${game.words.length === 1 ? 'Wort' : 'Wörter'}).`;
     renderGameWords();
   }
   clearTrace();
-  if (document.activeElement !== $('game-word') && !('ontouchstart' in window)) $('game-word').focus();
 }
 
 function renderGameWords() {
@@ -685,9 +705,7 @@ async function endGame() {
   clearTrace();
   $('game-word').disabled = true;
   $('game-timer').textContent = 'Zeit!';
-  const d = await loadDictionary();
-  game.solutions = solve(gameLetters(), d);
-  const byForm = new Map(game.solutions.map((r) => [r.form, r]));
+  const byForm = game.byForm;
   const valid = game.words.filter((w) => byForm.has(w));
   const points = valid.reduce((s, w) => s + byForm.get(w).points, 0);
   const total = game.solutions.reduce((s, r) => s + r.points, 0);

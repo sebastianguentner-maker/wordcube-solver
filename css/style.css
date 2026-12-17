@@ -147,3 +147,11 @@ h3.sub { font-size: 1rem; margin: 16px 0 6px; }
 #dice-card summary { cursor: pointer; min-height: 32px; }
 #dice-text { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1rem; letter-spacing: .15em; text-transform: uppercase; }
 .error-text { color: #c0392b; }
+
+/* Kein Doppeltipp-Zoom, kein grauer Tipp-Blitz auf Handys */
+html { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#game-board .die { outline: none; transition: none; }
+#game-board .die:active { transform: none; }
+.die.bad, .die.bad.on { background: #e5483b; color: #fff; border-color: #e5483b; animation: flash-bad .7s ease-out; }
+input.bad { border-color: #e5483b; box-shadow: 0 0 0 3px rgba(229, 72, 59, .35); }
+@keyframes flash-bad { from { filter: brightness(1.25); } to { filter: none; } }

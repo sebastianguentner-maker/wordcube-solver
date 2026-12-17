@@ -22,7 +22,9 @@ Nutzer spricht Deutsch; UI-Texte und Kommentare auf Deutsch.
 - Einfaches Passwort im Browser reicht dem Nutzer
 - Eingabe wahlweise per Foto oder von Hand (Umschalter in Schritt 1, Wahl wird gemerkt)
 - Zwei Bereiche: Lösen (Foto/Hand) und Spielen (Zufallsbrett, Timer, Wörter tippen oder Würfel antippen, Auswertung)
-- Zufallsbrett wird neu gewürfelt, bis es mindestens N Wörter hat (Vorgabe 50; Median bei Vorgabewürfeln ~57)
+- Zufallsbrett wird neu gewürfelt, bis es mindestens N Wörter (Vorgabe 50) und ein langes Wort (Vorgabe 9+) hat; ~14 % der Bretter erfüllen das
+- Spielzeit Vorgabe 90 s; ungültige/doppelte Wörter werden sofort abgelehnt, Würfel leuchten kurz rot
+- Spielwürfel reagieren auf pointerdown ohne Fokus (gegen Wackeln auf Handys); Ursache des Wackelns nicht sicher nachgestellt
 - Neues Foto setzt Raster, Ergebnisse und Detailansicht zurück
 - Offizielle deutsche Würfelbelegung ist öffentlich nicht auffindbar; Nutzer kann echte Würfel eintragen
 - Keine geschützten Spielenamen verwenden (weder in Code, Texten noch Commits)

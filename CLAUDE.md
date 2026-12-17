@@ -1,0 +1,30 @@
+# WordCube Solver – Arbeitsstand für Claude
+
+Private Web-App (statisch, kein Build-Schritt), gedacht für GitHub Pages.
+Nutzer spricht Deutsch; UI-Texte und Kommentare auf Deutsch.
+
+## Aufbau
+- `index.html`, `css/style.css` – Oberfläche (mobil zuerst)
+- `js/app.js` – Ablauf: Passwort, Foto, Ausrichten (4 Ecken ziehen), Raster, Lösungen, Details
+- `js/ocr.js` – Entzerren (Homographie), Feld zerlegen, Buchstabe als größte Fläche extrahieren,
+  Unterstrich-Erkennung (M/W, N/Z), **Mustervergleich** gegen gerenderte Schriften (primär),
+  Tesseract.js als zweite Meinung bei unsicheren Feldern
+- `js/solver.js` – Wörterbuch (sortiert, binäre Präfixsuche) + Tiefensuche über das 4x4-Feld
+- `js/wiktionary.js` – Bedeutungen/Beispiele per Wiktionary-API (origin=*), folgt Grundformverweisen
+- `js/config.js` – SHA-256-Hash des Passworts (`tools/set-password.mjs`)
+- `data/words.txt` – ~630.000 Spielformen, erzeugt von `tools/build_wordlist.py`
+- `vendor/tesseract/` – Tesseract.js lokal (kein CDN)
+
+## Entscheidungen
+- Würfel ohne Umlaute, Q und U einzeln; Umlaute → AE/OE/UE, ß → SS
+- Mindestlänge 4, alle Beugungsformen erlaubt, Eigennamen/Abkürzungen raus
+- Einfaches Passwort im Browser reicht dem Nutzer
+
+## Tests
+- `npm test` (Löser + Wiktionary-Parser, Node)
+- Erkennung wurde mit künstlichen Spielfeld-Fotos in Chromium getestet (7 Felder, 5 Schriften: 112/112)
+
+## Offen / Ideen
+- Test mit echten Fotos des Nutzers steht aus
+- Wiktionary-Abruf nur mit nachgebauten Seiten getestet (Testumgebung hatte keinen Zugriff)
+- Evtl. automatische Rastererkennung statt Ecken ziehen

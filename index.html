@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1f3a5f">
+  <title>WordCube Solver</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='5' y='5' width='90' height='90' rx='18' fill='%231f3a5f'/><text x='50' y='70' font-size='60' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>W</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Passwort -->
+  <section id="login" class="screen" hidden>
+    <form id="login-form" class="card login-card">
+      <h1>WordCube Solver</h1>
+      <p>Bitte Passwort eingeben.</p>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Passwort" required>
+      <button type="submit" class="primary">Weiter</button>
+      <p id="login-error" class="error" hidden>Falsches Passwort.</p>
+    </form>
+  </section>
+
+  <!-- App -->
+  <main id="app" hidden>
+    <header class="topbar">
+      <h1>WordCube Solver</h1>
+      <span id="dict-status" class="muted">Wörterbuch wird geladen …</span>
+    </header>
+
+    <!-- 1. Foto -->
+    <section class="card" id="photo-card">
+      <h2><span class="step">1</span> Foto vom Spielfeld</h2>
+      <div class="row">
+        <label class="button primary">
+          📷 Foto aufnehmen
+          <input id="camera-input" type="file" accept="image/*" capture="environment" hidden>
+        </label>
+        <label class="button">
+          🖼️ Bild auswählen
+          <input id="file-input" type="file" accept="image/*" hidden>
+        </label>
+      </div>
+      <div id="align" hidden>
+        <p class="hint">Ziehe die vier Punkte auf die äußeren Ecken der 16 Würfel. Die Linien sollten zwischen den Würfeln liegen.</p>
+        <div class="align-wrap">
+          <canvas id="align-canvas"></canvas>
+        </div>
+        <div class="row">
+          <button id="recognize-btn" class="primary">🔍 Buchstaben erkennen</button>
+          <button id="reset-quad-btn">Rahmen zurücksetzen</button>
+        </div>
+        <div id="ocr-progress" class="progress" hidden><div></div></div>
+        <p id="ocr-status" class="muted"></p>
+      </div>
+    </section>
+
+    <!-- 2. Raster -->
+    <section class="card" id="board-card">
+      <h2><span class="step">2</span> Buchstaben prüfen</h2>
+      <p class="hint">Falsch erkannt? Feld antippen und richtigen Buchstaben eingeben. Gelb markierte Felder sind unsicher. Du kannst auch alles von Hand eintippen.</p>
+      <div class="board-wrap">
+        <div id="board" class="board"></div>
+        <svg id="board-path" class="path-overlay" viewBox="0 0 400 400" aria-hidden="true"></svg>
+      </div>
+      <div class="row">
+        <button id="solve-btn" class="primary">✨ Lösen</button>
+        <button id="clear-btn">Leeren</button>
+      </div>
+    </section>
+
+    <!-- 3. Lösungen -->
+    <section class="card" id="results-card" hidden>
+      <h2><span class="step">3</span> Lösungen</h2>
+      <p id="results-summary"></p>
+      <div class="row filters">
+        <label>Länge
+          <select id="len-filter"><option value="0">alle</option></select>
+        </label>
+        <label>Sortierung
+          <select id="sort-select">
+            <option value="len">nach Länge</option>
+            <option value="alpha">alphabetisch</option>
+          </select>
+        </label>
+        <input id="search" type="search" placeholder="Suchen …">
+      </div>
+      <div id="results" class="results"></div>
+    </section>
+  </main>
+
+  <!-- Wort-Details -->
+  <div id="detail" class="sheet" hidden>
+    <div class="sheet-backdrop" data-close></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+      <button class="sheet-close" data-close aria-label="Schließen">✕</button>
+      <h2 id="detail-title"></h2>
+      <p id="detail-sub" class="muted"></p>
+      <div class="board-wrap small">
+        <div id="detail-board" class="board"></div>
+        <svg id="detail-path" class="path-overlay" viewBox="0 0 400 400" aria-hidden="true"></svg>
+      </div>
+      <div id="detail-def"></div>
+      <p id="detail-links" class="links"></p>
+    </div>
+  </div>
+
+  <script src="vendor/tesseract/tesseract.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

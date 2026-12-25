@@ -259,7 +259,17 @@ export async function recognizeBoard(imageData, quad, onProgress, grid = 4) {
         // Ähnlichkeit grob in eine Sicherheit 0..100 übersetzen
         let confidence = Math.max(0, Math.min(100, (top.score - 0.35) * 150 + margin * 300));
         let letter = top.letter;
-        if (confidence < 70) {
+        // D und O werden leicht verwechselt: D hat eine gerade Außenkante, O nicht.
+        // (Kalibriert an 7 Schriften mit/ohne Unschärfe: D >= 0,91, O <= 0,83)
+        const top5 = cands.slice(0, 5).map((x) => x.letter);
+        if ((letter === 'O' || letter === 'D') && top5.includes('D') && top5.includes('O')) {
+          const straight = straightSide(letterCanvas);
+          const decided = straight >= 0.88 ? 'D' : 'O';
+          if (decided !== letter) { letter = decided; }
+          // Grenzbereich: gelb markieren, damit man kurz hinschaut
+          confidence = straight > 0.84 && straight < 0.92 ? Math.min(confidence, 60) : Math.max(confidence, 75);
+        }
+        if (confidence < 70 && letter !== 'D' && letter !== 'O') {
           // Zweite Meinung von Tesseract
           try {
             const worker = await getWorker();
@@ -422,4 +432,57 @@ export function matchLetter(letterCanvas) {
     }
   }
   return [...best.values()].sort((a, b) => b.score - a.score);
+}
+
+/**
+ * Wie "gerade" ist die geradeste Außenkante des Buchstabens? (0..1)
+ * Für jede Seite wird das Randprofil (z. B. linkester Tintenpunkt pro Zeile)
+ * per Gerade angenähert; gezählt wird, wie viele Zeilen nah an der Geraden
+ * liegen. D hat eine gerade Seite (~1), O nicht (~0,3-0,5). Funktioniert auch
+ * bei leicht schief liegenden Würfeln, weil die Gerade schräg sein darf.
+ */
+export function straightSide(canvas) {
+  const W = canvas.width, H = canvas.height;
+  const d = canvas.getContext('2d').getImageData(0, 0, W, H).data;
+  const ink = (x, y) => d[(y * W + x) * 4] < 128;
+  let minX = W, minY = H, maxX = -1, maxY = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (ink(x, y)) {
+    if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
+  }
+  if (maxX < 0) return 0;
+  const profiles = [[], [], [], []]; // links, rechts, oben, unten
+  for (let y = minY; y <= maxY; y++) {
+    let l = -1, r = -1;
+    for (let x = minX; x <= maxX; x++) if (ink(x, y)) { if (l < 0) l = x; r = x; }
+    if (l >= 0) { profiles[0].push([y, l]); profiles[1].push([y, r]); }
+  }
+  for (let x = minX; x <= maxX; x++) {
+    let t = -1, b = -1;
+    for (let y = minY; y <= maxY; y++) if (ink(x, y)) { if (t < 0) t = y; b = y; }
+    if (t >= 0) { profiles[2].push([x, t]); profiles[3].push([x, b]); }
+  }
+  const extent = Math.max(maxX - minX, maxY - minY) + 1;
+  const tol = Math.max(1.5, extent * 0.05);
+  let best = 0;
+  for (const prof of profiles) {
+    const cut = Math.floor(prof.length * 0.08);
+    const pts = prof.slice(cut, prof.length - cut);
+    if (pts.length < 5) continue;
+    let sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (const [a, v] of pts) { sx += a; sy += v; sxx += a * a; sxy += a * v; }
+    const n = pts.length, den = n * sxx - sx * sx;
+    const k = den ? (n * sxy - sx * sy) / den : 0, m = (sy - k * sx) / n;
+    // Robuster: zweiter Durchgang nur mit den Punkten nahe der ersten Geraden
+    const near = pts.filter(([a, v]) => Math.abs(v - (k * a + m)) <= tol * 2);
+    let k2 = k, m2 = m;
+    if (near.length >= 5) {
+      let ax = 0, ay = 0, axx = 0, axy = 0;
+      for (const [a, v] of near) { ax += a; ay += v; axx += a * a; axy += a * v; }
+      const nn = near.length, dd = nn * axx - ax * ax;
+      k2 = dd ? (nn * axy - ax * ay) / dd : 0; m2 = (ay - k2 * ax) / nn;
+    }
+    const frac = pts.filter(([a, v]) => Math.abs(v - (k2 * a + m2)) <= tol).length / n;
+    if (frac > best) best = frac;
+  }
+  return best;
 }

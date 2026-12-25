@@ -11,7 +11,7 @@ Nutzer spricht Deutsch; UI-Texte und Kommentare auf Deutsch.
   Tesseract.js als zweite Meinung bei unsicheren Feldern
 - `js/solver.js` – Wörterbuch (sortiert, binäre Präfixsuche) + Tiefensuche über das 4x4-Feld
 - `js/wiktionary.js` – Bedeutungen/Beispiele per Wiktionary-API (origin=*), folgt Grundformverweisen
-- `js/dice.js` – Würfelsatz (Vorgabe nach deutscher Buchstabenhäufigkeit, in der App editierbar, localStorage) + Zufallsbrett
+- `js/dice.js` – Würfelsatz (echte Würfel des Nutzers, in der App editierbar, localStorage) + Zufallsbrett
 - `js/config.js` – SHA-256-Hash des Passworts (`tools/set-password.mjs`)
 - `data/words.txt` – ~630.000 Spielformen, erzeugt von `tools/build_wordlist.py`
 - `vendor/tesseract/` – Tesseract.js lokal (kein CDN)
@@ -22,11 +22,11 @@ Nutzer spricht Deutsch; UI-Texte und Kommentare auf Deutsch.
 - Einfaches Passwort im Browser reicht dem Nutzer
 - Eingabe wahlweise per Foto oder von Hand (Umschalter in Schritt 1, Wahl wird gemerkt)
 - Zwei Bereiche: Lösen (Foto/Hand) und Spielen (Zufallsbrett, Timer, Wörter tippen oder Würfel antippen, Auswertung)
-- Zufallsbrett wird neu gewürfelt, bis es mindestens N Wörter (Vorgabe 50) und ein langes Wort (Vorgabe 9+) hat; ~14 % der Bretter erfüllen das
+- Zufallsbrett wird neu gewürfelt, bis es mindestens N Wörter (Vorgabe 50) und ein langes Wort (Vorgabe 9+) hat
 - Spielzeit Vorgabe 90 s; ungültige/doppelte Wörter werden sofort abgelehnt, Würfel leuchten kurz rot
 - Spielwürfel reagieren auf pointerdown ohne Fokus (gegen Wackeln auf Handys); Ursache des Wackelns nicht sicher nachgestellt
 - Neues Foto setzt Raster, Ergebnisse und Detailansicht zurück
-- Offizielle deutsche Würfelbelegung ist öffentlich nicht auffindbar; Nutzer kann echte Würfel eintragen
+- Vorgabewürfel = echte Würfel des Nutzers (js/dice.js); in der App weiter editierbar
 - Keine geschützten Spielenamen verwenden (weder in Code, Texten noch Commits)
 
 ## Tests

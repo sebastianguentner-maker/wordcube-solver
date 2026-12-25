@@ -1,15 +1,12 @@
-// Würfelsatz für den Spielmodus.
-//
-// Eine offizielle deutsche Würfelbelegung ist nicht öffentlich dokumentiert.
-// Die Vorgabe hier ist nach deutscher Buchstabenhäufigkeit zusammengestellt
-// (viel E, N, S, R, I, A, T; je ein Q, X, J, V, P, Z; Q und U auf getrennten
-// Würfeln, keine Umlaute). Eigene Würfel lassen sich in der App eintragen.
+// Würfelsatz für den Spielmodus: die 16 Würfel des Originalspiels des
+// Nutzers (deutsche Ausgabe, Q und U auf getrennten Würfeln, keine Umlaute).
+// Eigene Würfel lassen sich in der App unter "Würfel einstellen" eintragen.
 
 export const DEFAULT_DICE = [
-  'EANSTR', 'EINRSD', 'EUNTLH', 'EAIRDG',
-  'EONSTM', 'EIURLB', 'EANDHK', 'EISTCW',
-  'EUANRF', 'EOSDLZ', 'EINTHP', 'EURFMV',
-  'EASLCJ', 'EONDGW', 'QIATMB', 'EUKSHX',
+  'FOXRAI', 'FEESHI', 'ENTSOD', 'RESNIH',
+  'TAAIOE', 'TUPSLE', 'GENLUY', 'MOSRAI',
+  'WUELIR', 'SERLAC', 'TALRIB', 'ZENVAD',
+  'TEUKON', 'JAQBOM', 'DACPEM', 'GITVEN',
 ];
 
 const DICE_KEY = 'wordcube-dice';

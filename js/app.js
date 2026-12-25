@@ -540,7 +540,7 @@ function formatTime(sec) {
 
 /**
  * Zufallsbrett würfeln mit mindestens minWords Wörtern und mindestens einem
- * Wort der Länge minLong. Bei den Vorgabewürfeln erfüllen ~14 % aller Bretter
+ * Wort der Länge minLong. Bei den Vorgabewürfeln erfüllen ~11 % aller Bretter
  * "50 Wörter + ein 9er-Wort"; Neu-Würfeln dauert < 1 ms pro Brett.
  */
 function rollGoodBoard(dict, minWords, minLong) {
